@@ -80,7 +80,7 @@ with left:
 
     with tabs[0]:  # Stock
         ticker = st.text_input("Stock Ticker", value="TCS.NS")
-        st.markdown("<h4 style='text-align: center;'> append ticker with .NS</h1>", unsafe_allow_html=True)
+        st.markdown("<b1 style='text-align: center;'> append ticker with .NS</h1>", unsafe_allow_html=True)
 
     with tabs[1]:  # Growth
         default_analyst_growth_rate = st.slider("Analyst Growth Rate", 0.01, 0.2, 0.07, 0.001)
@@ -140,4 +140,5 @@ with right:
                 st.image(plot_path, caption="📉 Monte Carlo Histogram", use_container_width=True)
 
     st.markdown('</div>', unsafe_allow_html=True)
+
 
