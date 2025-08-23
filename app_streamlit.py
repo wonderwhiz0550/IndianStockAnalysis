@@ -59,11 +59,11 @@ st.markdown("""
 #function starts
 def format_large_number(number):
     if abs(number) >= 1_000_000_000:
-        return f"${number / 1_000_000_000:.2f}B"
+        return f"₹{number / 1_000_000_000:.2f}B"
     elif abs(number) >= 1_000_000:
-        return f"${number / 1_000_000:.2f}M"
+        return f"₹{number / 1_000_000:.2f}M"
     else:
-        return f"${number:,.0f}"
+        return f"₹{number:,.0f}"
 #function ends
 
 
@@ -125,16 +125,17 @@ with right:
                 st.success("✅ Valuation Complete")
                 cols = st.columns(3)
                 with cols[0]:
-                    st.metric("📌 Current Price", f"${result['stock_price']:.2f}")
-                    #st.metric("📈 Revenue", f"${result['revenue']:,.0f}")
+                    st.metric("📌 Current Price", f"₹{result['stock_price']:.2f}")
+                    #st.metric("📈 Revenue", f"₹{result['revenue']:,.0f}")
                     st.metric("📈 Revenue", format_large_number(result['revenue']))
                 
                 with cols[1]:
-                    st.metric("💰 Simulated Price", f"${result['mean_simulated_price']:.2f}")
-                    #st.metric("💸 Free Cash Flow", f"${result['free_cash_flow']:,.0f}")
+                    st.metric("💰 Simulated Price", f"₹{result['mean_simulated_price']:.2f}")
+                    #st.metric("💸 Free Cash Flow", f"₹{result['free_cash_flow']:,.0f}")
                     st.metric("💸 Free Cash Flow", format_large_number(result['free_cash_flow']))
                 with cols[2]:
                     st.metric("📊 Valuation", result['valuation_status'])
                     st.metric("🧮 FCF Margin", f"{result['fcf_margin']:.2%}")
                 st.image(plot_path, caption="📉 Monte Carlo Histogram", use_container_width=True)
+
     st.markdown('</div>', unsafe_allow_html=True)
