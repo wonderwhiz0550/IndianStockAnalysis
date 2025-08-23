@@ -1,196 +1,178 @@
+import yfinance as yf
+import requests
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 import matplotlib.pyplot as plt
-import datetime as dt
-import yfinance as yf
 
-def get_data(ticker, start_date, end_date):
-    """
-    Get historical stock data for a given ticker and date range
-    """
-    data = yf.download(ticker, start=start_date, end=end_date)
-    
-    # Handle MultiIndex columns if present
-    if isinstance(data.columns, pd.MultiIndex):
-        # Convert MultiIndex to single level
-        data.columns = data.columns.get_level_values(0)
-    
-    # Ensure 'Adj Close' exists
-    if 'Adj Close' not in data.columns:
-        data['Adj Close'] = data['Close']
-        
-    return data
+# Configuration Dictionary for Customization
+config = {
+    "risk_free_rate": 0.035,
+    "market_return": 0.095,
+    "terminal_growth_rate": 0.035,
+    "default_discount_rate": 0.011,
+    "default_analyst_growth_rate": 0.07,
+    "high_growth_period": 8,
+    "transition_period": 5,
+    "sensitivity_range": 0.04,
+    "num_monte_carlo_sims": 10000,
+    "terminal_method": "exit_multiple",
+    "exit_multiple": 20,
+    "confidence_level": 0.95,
+}
 
-def monte_carlo_simulation(ticker_data, num_simulations, time_horizon, last_price=None):
-    """
-    Run a Monte Carlo simulation for the given stock data
-    
-    Parameters:
-    - ticker_data: DataFrame with historical stock data
-    - num_simulations: Number of simulations to run
-    - time_horizon: Number of trading days to simulate
-    - last_price: Optional last price to use (defaults to last price in ticker_data)
-    
-    Returns:
-    - simulation_df: DataFrame with simulation results
-    - metrics: Dict with key metrics from the simulation
-    """
-    # Calculate daily returns
-    returns = ticker_data['Adj Close'].pct_change().dropna()
-    
-    # Get mean and standard deviation of returns
-    mu = returns.mean()
-    sigma = returns.std()
-    
-    # Get last price or use provided last_price
-    if last_price is None:
-        last_price = ticker_data['Adj Close'].iloc[-1]
-    
-    # Create empty dataframe for simulation results
-    simulation_df = pd.DataFrame()
-    
-    # Run simulations
-    for i in range(num_simulations):
-        # Create price series for this simulation
-        prices = [last_price]
-        
-        # Generate price path
-        for _ in range(time_horizon):
-            # Generate random return from normal distribution
-            daily_return = np.random.normal(mu, sigma)
-            # Calculate next price
-            next_price = prices[-1] * (1 + daily_return)
-            prices.append(next_price)
-        
-        # Add this simulation to the dataframe
-        simulation_df[i] = prices
-    
-    # Calculate metrics
-    final_prices = simulation_df.iloc[-1]
-    metrics = {
-        'mean': final_prices.mean(),
-        'median': final_prices.median(),
-        'min': final_prices.min(),
-        'max': final_prices.max(),
-        'std': final_prices.std()
-    }
-    
-    # Calculate percentiles
-    for percentile in [1, 5, 10, 25, 50, 75, 90, 95, 99]:
-        metrics[f'percentile_{percentile}'] = final_prices.quantile(percentile/100)
-    
-    return simulation_df, metrics
+# Helper Functions
+def validate_data(data, key, default=None):
+    if data is not None and key in data and data[key] is not None:
+        return data[key]
+    return default if default is not None else np.nan
 
-def calculate_confidence_interval(simulation_df, confidence_level=95):
-    """
-    Calculate confidence intervals for the simulation results
-    
-    Parameters:
-    - simulation_df: DataFrame with simulation results
-    - confidence_level: Confidence level (default 95%)
-    
-    Returns:
-    - Dictionary with lower and upper bounds
-    """
-    # Calculate percentiles for confidence interval
-    lower_percentile = (100 - confidence_level) / 2
-    upper_percentile = 100 - lower_percentile
-    
-    # Get final values from simulations
-    final_values = simulation_df.iloc[-1]
-    
-    # Calculate bounds
-    lower_bound = final_values.quantile(lower_percentile / 100)
-    upper_bound = final_values.quantile(upper_percentile / 100)
-    
-    return {
-        'lower_bound': lower_bound,
-        'upper_bound': upper_bound,
-        'median': final_values.median()
-    }
+def fetch_stock_data(ticker, max_retries=3):
+    stock = yf.Ticker(ticker)
+    retries = 0
+    while retries < max_retries:
+        try:
+            stock_price_data = stock.history(period="1d")
+            stock_price = validate_data(stock_price_data, "Close").iloc[-1] if not stock_price_data.empty else np.nan
+            income_statement = stock.financials
+            cashflow = stock.cashflow
+            revenue = income_statement.loc['Total Revenue'].iloc[0]
+            operating_cash_flow = cashflow.loc['Operating Cash Flow'].iloc[0]
+            capital_expenditure = cashflow.loc['Capital Expenditure'].iloc[0] if 'Capital Expenditure' in cashflow.index else 0
+            free_cash_flow = operating_cash_flow - capital_expenditure
+            shares_outstanding = stock.info.get("sharesOutstanding", 1)
+            debt = validate_data(stock.info, "totalDebt", 0)
+            market_cap = validate_data(stock.info, "marketCap", np.nan)
+            return stock_price, revenue, free_cash_flow, shares_outstanding, debt, market_cap
+        except Exception:
+            retries += 1
+    return np.nan, np.nan, np.nan, np.nan, np.nan, np.nan
 
-def plot_monte_carlo_results(original_data, simulation_df, confidence_interval, title="Monte Carlo Simulation"):
-    """
-    Plot Monte Carlo simulation results
-    
-    Parameters:
-    - original_data: DataFrame with original stock data
-    - simulation_df: DataFrame with simulation results
-    - confidence_interval: Dict with confidence interval values
-    - title: Plot title
-    
-    Returns:
-    - matplotlib figure
-    """
-    # Create figure and axis
-    fig, ax = plt.subplots(figsize=(12, 6))
-    
-    # Plot historical data
-    ax.plot(original_data.index, original_data['Adj Close'], color='blue', label='Historical Data')
-    
-    # Create future dates for simulation
-    last_date = original_data.index[-1]
-    future_dates = pd.date_range(start=last_date, periods=len(simulation_df), freq='B')
-    
-    # Plot simulations (first 100 only for visual clarity)
-    for i in range(min(100, simulation_df.shape[1])):
-        ax.plot(future_dates, simulation_df[i], color='gray', alpha=0.1)
-    
-    # Plot median simulation
-    ax.plot(future_dates, simulation_df.median(axis=1), color='green', linewidth=2, label='Median Forecast')
-    
-    # Plot confidence intervals
-    lower_series = simulation_df.apply(lambda x: np.percentile(x, (100 - confidence_interval['confidence_level']) / 2), axis=1)
-    upper_series = simulation_df.apply(lambda x: np.percentile(x, 100 - (100 - confidence_interval['confidence_level']) / 2), axis=1)
-    
-    ax.plot(future_dates, lower_series, color='red', linestyle='--', 
-            label=f"Lower {confidence_interval['confidence_level']}% CI")
-    ax.plot(future_dates, upper_series, color='red', linestyle='--',
-            label=f"Upper {confidence_interval['confidence_level']}% CI")
-    
-    # Fill between confidence intervals
-    ax.fill_between(future_dates, lower_series, upper_series, color='red', alpha=0.1)
-    
-    # Set title and labels
-    ax.set_title(title)
-    ax.set_xlabel('Date')
-    ax.set_ylabel('Price ($)')
-    ax.legend()
-    
-    # Format y-axis as currency
-    ax.yaxis.set_major_formatter('${x:,.2f}')
-    
+def fetch_analyst_growth_rate(ticker):
+    try:
+        url = f"https://www.alphavantage.co/query?function=EARNINGS&symbol={ticker}&apikey=demo"
+        response = requests.get(url)
+        response.raise_for_status()
+        data = response.json()
+        annual_earnings = data.get("annualEarnings", [])
+        if len(annual_earnings) >= 2:
+            latest_eps = float(annual_earnings[0]["reportedEPS"])
+            previous_eps = float(annual_earnings[1]["reportedEPS"])
+            growth_rate = (latest_eps - previous_eps) / previous_eps
+            return growth_rate
+    except Exception:
+        pass
+    return config["default_analyst_growth_rate"]
+
+def calculate_discount_rate(ticker, debt, market_cap):
+    stock = yf.Ticker(ticker)
+    try:
+        beta = validate_data(stock.info, "beta", 1)
+        cost_of_equity = config["risk_free_rate"] + beta * (config["market_return"] - config["risk_free_rate"])
+        cost_of_debt = config["risk_free_rate"]
+        if not np.isnan(debt) and not np.isnan(market_cap) and (debt + market_cap) > 0:
+            wacc = (cost_of_equity * market_cap + cost_of_debt * debt) / (debt + market_cap)
+        else:
+            wacc = cost_of_equity
+        return wacc
+    except Exception:
+        return config["default_discount_rate"]
+
+def multi_stage_dcf(revenue, growth_rates, fcf_margin, discount_rate, terminal_growth_rate, shares_outstanding, config):
+    high_growth_period = config["high_growth_period"]
+    transition_period = config["transition_period"]
+    high_growth_rate, transition_growth_rate = growth_rates
+
+    revenues = [revenue * (1 + high_growth_rate)**t for t in range(1, high_growth_period + 1)]
+    revenues += [revenues[-1] * (1 + transition_growth_rate)**t for t in range(1, transition_period + 1)]
+
+    if config["terminal_method"] == "perpetual_growth":
+        terminal_revenue = revenues[-1] * (1 + terminal_growth_rate)
+        terminal_fcf = terminal_revenue * fcf_margin
+        terminal_value = terminal_fcf / (discount_rate - terminal_growth_rate)
+    elif config["terminal_method"] == "exit_multiple":
+        terminal_ebitda = revenues[-1] * fcf_margin
+        terminal_value = terminal_ebitda * config["exit_multiple"]
+    else:
+        raise ValueError("Invalid terminal method.")
+
+    fcfs = [rev * fcf_margin for rev in revenues]
+    npv = sum(fcf / (1 + discount_rate)**t for t, fcf in enumerate(fcfs, start=1))
+    npv += terminal_value / (1 + discount_rate)**(high_growth_period + transition_period)
+    return npv / shares_outstanding
+
+def monte_carlo_simulation(stock_price, revenue, fcf_margin, discount_rate, terminal_growth_rate, shares_outstanding, config):
+    simulated_prices = []
+    for _ in range(config["num_monte_carlo_sims"]):
+        growth_rate = np.clip(np.random.normal(0.05, config["sensitivity_range"]), -0.2, 0.5)
+        discount_rate_sim = np.clip(np.random.normal(discount_rate, config["sensitivity_range"] * discount_rate), 0.01, 0.2)
+        terminal_growth_rate_sim = np.clip(np.random.normal(terminal_growth_rate, config["sensitivity_range"] * terminal_growth_rate), 0.01, 0.06)
+
+        try:
+            price = multi_stage_dcf(
+                revenue, [growth_rate, growth_rate * 0.5], fcf_margin, discount_rate_sim,
+                terminal_growth_rate_sim, shares_outstanding, config
+            )
+            if price > 0:
+                simulated_prices.append(price)
+        except ValueError:
+            continue
+    return simulated_prices
+
+def compare_prices(stock_price, implied_price):
+    if stock_price < implied_price * 0.9:
+        return "Undervalued"
+    elif stock_price > implied_price * 1.1:
+        return "Overvalued"
+    return "Fairly Priced"
+
+def evaluate_stock(ticker, config):
+    stock_price, revenue, free_cash_flow, shares_outstanding, debt, market_cap = fetch_stock_data(ticker)
+    if any(np.isnan(x) for x in [stock_price, revenue, free_cash_flow, shares_outstanding]):
+        return None, "Failed to fetch stock data", None
+
+    if revenue == 0:
+        return None, "Revenue is zero", None
+
+    fcf_margin = free_cash_flow / revenue
+    discount_rate = calculate_discount_rate(ticker, debt, market_cap)
+    terminal_growth_rate = config["terminal_growth_rate"]
+
+    simulated_prices = monte_carlo_simulation(
+        stock_price, revenue, fcf_margin, discount_rate, terminal_growth_rate, shares_outstanding, config
+    )
+
+    if not simulated_prices:
+        return None, "No valid simulations", None
+
+    mean_price = np.mean(simulated_prices)
+    valuation_status = compare_prices(stock_price, mean_price)
+
+    plt.figure(figsize=(8, 5))
+    plt.hist(simulated_prices, bins=50, alpha=0.75, color='white', edgecolor='black')
+    plt.axvline(stock_price, color='red', linestyle='dashed', label="Stock Price")
+    plt.axvline(mean_price, color='green', linestyle='dashed', label="Mean Simulated Price")
+    lower_bound = np.percentile(simulated_prices, (1 - config["confidence_level"]) / 2 * 100)
+    upper_bound = np.percentile(simulated_prices, (1 + config["confidence_level"]) / 2 * 100)
+    plt.axvline(lower_bound, color='blue', linestyle='dotted', label="CI Lower")
+    plt.axvline(upper_bound, color='blue', linestyle='dotted', label="CI Upper")
+    plt.title(f"Monte Carlo Valuation for {ticker}")
+    plt.xlabel("Price")
+    plt.ylabel("Frequency")
+    plt.legend()
     plt.tight_layout()
-    return fig
+    plt.savefig("valuation_plot.png")
+    plt.close()
 
-def analyze_returns(simulation_df, current_price):
-    """
-    Analyze expected returns from simulation results
-    
-    Parameters:
-    - simulation_df: DataFrame with simulation results
-    - current_price: Current stock price
-    
-    Returns:
-    - Dictionary with return metrics
-    """
-    # Get final prices
-    final_prices = simulation_df.iloc[-1]
-    
-    # Calculate returns
-    returns = (final_prices - current_price) / current_price * 100
-    
-    # Calculate metrics
-    metrics = {
-        'mean_return': returns.mean(),
-        'median_return': returns.median(),
-        'min_return': returns.min(),
-        'max_return': returns.max(),
-        'std_return': returns.std()
+    output = {
+        "stock_price": stock_price,
+        "mean_simulated_price": mean_price,
+        "valuation_status": valuation_status,
+        "revenue": revenue,
+        "free_cash_flow": free_cash_flow,
+        "fcf_margin": fcf_margin
     }
-    
-    # Calculate percentiles
-    for percentile in [1, 5, 10, 25, 50, 75, 90, 95, 99]:
-        metrics[f'percentile_{percentile}'] = returns.quantile(percentile/100)
-    
-    return metrics
+
+    return output, "Success", "valuation_plot.png"
+
+__all__ = ["evaluate_stock", "config"]
