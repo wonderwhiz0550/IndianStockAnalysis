@@ -25,7 +25,7 @@ def validate_data(data, key, default=None):
         return data[key]
     return default if default is not None else np.nan
 
-def fetch_stock_data(ticker, max_retries=3):
+def fetch_stock_data_DONOTUSE(ticker, max_retries=3):
     stock = yf.Ticker(ticker)
     retries = 0
     while retries < max_retries:
@@ -49,6 +49,49 @@ def fetch_stock_data(ticker, max_retries=3):
         except Exception:
             retries += 1
     return np.nan, np.nan, np.nan, np.nan, np.nan, np.nan
+
+def fetch_stock_data(ticker, max_retries=3):
+    stock = yf.Ticker(ticker)
+    retries = 0
+    while retries < max_retries:
+        try:
+            # Get latest stock price
+            stock_price_data = stock.history(period="1d")
+            stock_price = stock_price_data["Close"].iloc[-1] if not stock_price_data.empty else np.nan
+
+            # --- Revenue (TTM) ---
+            income_statement_q = stock.quarterly_financials
+            if "Total Revenue" in income_statement_q.index:
+                revenue_ttm = income_statement_q.loc["Total Revenue"].iloc[:4].sum()
+            else:
+                revenue_ttm = np.nan
+
+            # --- Free Cash Flow (TTM) ---
+            cashflow_q = stock.quarterly_cashflow
+            if "Operating Cash Flow" in cashflow_q.index:
+                operating_cf_ttm = cashflow_q.loc["Operating Cash Flow"].iloc[:4].sum()
+            else:
+                operating_cf_ttm = 0
+
+            if "Capital Expenditure" in cashflow_q.index:
+                capex_ttm = cashflow_q.loc["Capital Expenditure"].iloc[:4].sum()
+            else:
+                capex_ttm = 0
+
+            free_cash_flow_ttm = operating_cf_ttm - capex_ttm
+
+            # --- Other metrics ---
+            shares_outstanding = stock.info.get("sharesOutstanding", 1)
+            debt = stock.info.get("totalDebt", 0)
+            market_cap = stock.info.get("marketCap", np.nan)
+
+            return stock_price, revenue_ttm, free_cash_flow_ttm, shares_outstanding, debt, market_cap
+        except Exception as e:
+            print(f"Error: {e}")
+            retries += 1
+
+    return np.nan, np.nan, np.nan, np.nan, np.nan, np.nan
+
 
 def fetch_analyst_growth_rate(ticker):
     """For NSE stocks, fallback: use net income CAGR from yfinance."""
@@ -178,3 +221,4 @@ def evaluate_stock(ticker, config):
     return output, "Success", "valuation_plot.png"
 
 __all__ = ["evaluate_stock", "config"]
+
