@@ -324,7 +324,11 @@ Use exactly these bold markdown headings, in this order, without printing the wo
 
 Style: direct, quantified, specific to {company}. Prefer numbers over adjectives. Use bullets. Put the single most important insight in bold. Cite data sources and dates inline in brackets, e.g. [Q2 FY27 results]."""
 
-    client = genai.Client(api_key=_api_key)
+    # Search grounding is only exposed on the v1beta API, so pin it explicitly.
+    client = genai.Client(
+        api_key=_api_key,
+        http_options=types.HttpOptions(api_version="v1beta"),
+    )
     resp = client.models.generate_content(
         model=model,
         contents=prompt,
