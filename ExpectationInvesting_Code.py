@@ -19,6 +19,43 @@ config = {
     "confidence_level": 0.95,
 }
 
+#genAI code
+
+from google import genai
+from google.colab import userdata
+
+def fetch_genai_stock_analysis(ticker):
+    """
+    Generates a structured analysis of a stock ticker using the Gemini API,
+    evaluating Tech, Geopolitics, Economic Outlook, Legal, and Management aspects.
+    """
+    try:
+        #api_key = userdata.get('GOOGLE_API_KEY')
+        api_key='AIzaSyBot_A0WjRlcT_dYE1Oe5yVKFFACOX9hvQ'
+        client = genai.Client(api_key=api_key)
+    except Exception as e:
+        return f"Could not retrieve GOOGLE_API_KEY from secrets manager: {e}"
+
+    prompt = f"""
+    Provide a structured investment analysis for the stock ticker: {ticker}.
+    Cover the following key areas comprehensively:
+    1. **Technology & Innovation**: Core competitive advantages, R&D, and tech-driven growth vectors.
+    2. **Geopolitics & Supply Chain**: Exposure to international trade policies, global tensions, or supply chain bottlenecks.
+    3. **Economic Outlook**: Sensitivity to interest rates, inflation, and general macroeconomic cycles.
+    4. **Legal & Regulatory**: Current or looming antitrust actions, IP disputes, or compliance changes.
+    5. **Company Management & Governance**: Leadership strength, corporate strategy, and corporate governance.
+
+    Keep the analysis sharp, professional, and actionable.
+    """
+
+    try:
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=prompt,
+        )
+        return response.text
+    except Exception as e:
+        return f"GenAI Analysis failed: {e}"
 
 # Helper function
 def validate_data(data, key, default=None):
@@ -210,13 +247,18 @@ def evaluate_stock(ticker, config):
     plt.savefig("valuation_plot.png")
     plt.close()
 
+    # Generate optional insights
+    #analyst_overview = fetch_analyst_overview(ticker)
+    genai_analysis = fetch_genai_stock_analysis(ticker)
+    
     output = {
         "stock_price": stock_price,
         "mean_simulated_price": mean_price,
         "valuation_status": valuation_status,
         "revenue": revenue,
         "free_cash_flow": free_cash_flow,
-        "fcf_margin": fcf_margin
+        "fcf_margin": fcf_margin,
+         "genai_analysis": genai_analysis
     }
 
     return output, "Success", "valuation_plot.png"
