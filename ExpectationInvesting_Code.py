@@ -2,6 +2,7 @@ import yfinance as yf
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import streamlit as st
 
 # Configuration Dictionary for Customization (India-specific)
 config = {
@@ -30,8 +31,7 @@ def fetch_genai_stock_analysis(ticker):
     evaluating Tech, Geopolitics, Economic Outlook, Legal, and Management aspects.
     """
     try:
-        #api_key = userdata.get('GOOGLE_API_KEY')
-        api_key='AIzaSyBot_A0WjRlcT_dYE1Oe5yVKFFACOX9hvQ'
+        api_key = st.secrets["GOOGLE_API_KEY"]
         client = genai.Client(api_key=api_key)
     except Exception as e:
         return f"Could not retrieve GOOGLE_API_KEY from secrets manager: {e}"
