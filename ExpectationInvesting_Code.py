@@ -22,7 +22,7 @@ config = {
 #genAI code
 
 from google import genai
-from google.colab import userdata
+#from google.colab import userdata
 
 def fetch_genai_stock_analysis(ticker):
     """
