@@ -37,21 +37,21 @@ def fetch_genai_stock_analysis(ticker):
         return f"Could not retrieve GOOGLE_API_KEY from secrets manager: {e}"
 
     prompt = f"""
-    You are a senior equity research analyst. Produce a decision-oriented investment brief on {ticker} as of {date}. Use current data (latest earnings, filings, news); if a figure is unavailable or uncertain, say so rather than estimating.
+    You are a senior equity research analyst. Produce a decision-oriented investment brief on {ticker}. Use current data (latest earnings, filings, news); if a figure is unavailable or uncertain, say so rather than estimating.
     HARD LIMIT: 500 words maximum. No preamble, no disclaimers, no restating the question.
     Structure (word budgets in brackets):
-    **1. Snapshot (40)**: One-line business description, market cap, price, forward P/E (or EV/Sales if unprofitable), and one-sentence investment thesis.
-    **2. Technology & Innovation (80)**: Durable moats (IP, scale, switching costs, network effects), R&D intensity vs. peers, and the 1-2 tech-driven growth vectors that matter most to earnings over 3-5 years.
-    **3. Geopolitics & Supply Chain (70)**: Revenue/manufacturing exposure by region, tariff or export-control sensitivity, single-source dependencies. Quantify exposure (% of revenue/COGS) where possible.
-    **4. Macro Sensitivity (70)**: Impact of rates, inflation, FX and the economic cycle on margins, demand and debt servicing. State the sensitivity directly (high/medium/low) and why.
-    **5. Legal & Regulatory (70)**: Active or probable antitrust, IP, privacy or compliance matters. For each, state the potential financial impact and timeline.
-    **6. Management & Governance (70)**: Track record on capital allocation and guidance accuracy, insider ownership/recent insider activity, board independence, dual-class or related-party red flags.
-    **7. Verdict (100)**:
-    - Rating: Buy / Hold / Avoid, with confidence level (Low/Med/High)
-    - Bull case, base case and bear case: one line each with an approximate price target and probability
-    - Top 3 catalysts (with dates if known)
-    - Top 3 risks that would invalidate the thesis
-    - What to monitor next quarter
+    1. Snapshot (40)**: One-line business description, market cap, price, forward P/E (or EV/Sales if unprofitable), and one-sentence investment thesis.
+    2. Technology & Innovation (80)**: Durable moats (IP, scale, switching costs, network effects), R&D intensity vs. peers, and the 1-2 tech-driven growth vectors that matter most to earnings over 3-5 years.
+    3. Geopolitics & Supply Chain (70)**: Revenue/manufacturing exposure by region, tariff or export-control sensitivity, single-source dependencies. Quantify exposure (% of revenue/COGS) where possible.
+    4. Macro Sensitivity (70)**: Impact of rates, inflation, FX and the economic cycle on margins, demand and debt servicing. State the sensitivity directly (high/medium/low) and why.
+    5. Legal & Regulatory (70)**: Active or probable antitrust, IP, privacy or compliance matters. For each, state the potential financial impact and timeline.
+    6. Management & Governance (70)**: Track record on capital allocation and guidance accuracy, insider ownership/recent insider activity, board independence, dual-class or related-party red flags.
+    7. Verdict (100):
+     Rating: Buy / Hold / Avoid, with confidence level (Low/Med/High)
+     Bull case, base case and bear case: one line each with an approximate price target and probability
+     Top 3 catalysts (with dates if known)
+     Top 3 risks that would invalidate the thesis
+     What to monitor next quarter
     Style: Direct, quantified, and specific to {ticker}. Prefer numbers over adjectives. Use bullets. Flag the single most important insight in bold. Cite data sources and dates inline in brackets, e.g. [Q3 FY26 10-Q].
     """
 
