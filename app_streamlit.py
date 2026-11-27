@@ -122,15 +122,19 @@ with right:
                 st.success("✅ Valuation Complete")
                 cols = st.columns(3)
                 with cols[0]:
-                    st.metric("📅 Current Price", f"₹{result[\'stock_price\']:.2f}")
-                    st.metric("📈 Revenue", format_large_number(result[\'revenue\']))
+                    st.metric("📌 Current Price", f"₹{result['stock_price']:.2f}")
+                    #st.metric("📈 Revenue", f"₹{result['revenue']:,.0f}")
+                    st.metric("📈 Revenue", format_large_number(result['revenue']))
                 
                 with cols[1]:
-                    st.metric("💰 Simulated Price", f"₹{result[\'mean_simulated_price\']:.2f}")
-                    st.metric("💸 Free Cash Flow", format_large_number(result[\'free_cash_flow\']))
+                    st.metric("💰 Simulated Price", f"₹{result['mean_simulated_price']:.2f}")
+                    #st.metric("💸 Free Cash Flow", f"₹{result['free_cash_flow']:,.0f}")
+                    st.metric("💸 Free Cash Flow", format_large_number(result['free_cash_flow']))
                 with cols[2]:
-                    st.metric("📊 Valuation", result[\'valuation_status\'])
-                    st.metric("🧮 FCF Margin", f"{result[\'fcf_margin\']:.2%}")
+                    st.metric("📊 Valuation", result['valuation_status'])
+                    st.metric("🧮 FCF Margin", f"{result['fcf_margin']:.2%}")
+                st.image(plot_path, caption="📉 Monte Carlo Histogram", use_container_width=True)
+
                 
                 if plot_path:
                     st.image(plot_path, caption="📉 Monte Carlo Histogram", use_container_width=True)
@@ -139,6 +143,6 @@ with right:
                 if result.get('genai_analysis'):
                     st.markdown("--- ")
                     st.markdown("### 🤖 GenAI Strategic Analysis")
-                    st.markdown(f"<div class=\'card\'>{result[\'genai_analysis\']}</div>", unsafe_allow_html=True)
+                    st.markdown(f"<div class=\'card\'>{result['genai_analysis']}</div>", unsafe_allow_html=True)
                     
     st.markdown('</div>', unsafe_allow_html=True)
