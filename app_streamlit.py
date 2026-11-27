@@ -140,7 +140,7 @@ with right:
                 # GenAI Multi-Dimensional Analysis display
                 if result.get('genai_analysis'):
                     st.markdown("--- ")
-                    st.markdown("### 🤖 GenAI Strategic Analysis")
+                    st.markdown("### 🤖  Strategic Analysis")
                     st.markdown(f"<div class=\'card\'>{result['genai_analysis']}</div>", unsafe_allow_html=True)
                     
     st.markdown('</div>', unsafe_allow_html=True)
