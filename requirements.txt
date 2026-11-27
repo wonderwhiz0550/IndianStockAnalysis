@@ -11,3 +11,4 @@ numpy
 pandas
 scipy
 matplotlib
+google-genai
